@@ -1,0 +1,20 @@
+[
+  {
+    "split": "val500",
+    "questions": 500,
+    "passages": 33383,
+    "passages_per_question_median": 51.0,
+    "passages_per_question_max": 485,
+    "no_gold_passage": 1,
+    "pct_no_gold_passage": 0.2
+  },
+  {
+    "split": "test",
+    "questions": 297,
+    "passages": 23220,
+    "passages_per_question_median": 65,
+    "passages_per_question_max": 273,
+    "no_gold_passage": 0,
+    "pct_no_gold_passage": 0.0
+  }
+]
