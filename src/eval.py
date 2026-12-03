@@ -2,6 +2,7 @@ import re
 import string
 import random
 from collections import Counter
+from src.utils import read_jsonl, save_run
 
 # --- Copied verbatim from evaluation/triviaqa_evaluation.py,
 # --- github.com/mandarjoshi90/triviaqa (Apache-2.0). Do not edit.
@@ -118,4 +119,23 @@ def random_run(passages, seed=42):
     run = lead_run(passages)
     for pids in run.values():
         rng.shuffle(pids)
+    return run
+
+def oracle_run(passages, k=1):
+    """First k answer-bearing passages per question, in document order.
+    Questions with none are left out (the oracle is undefined there)."""
+    run = {}
+    for p in passages:
+        if p["has_answer"]:
+            pids = run.setdefault(p["question_id"], [])
+            if len(pids) < k:
+                pids.append(p["passage_id"])
+    return run
+
+
+def write_oracle(split, k=1, data_dir="data/processed", runs_dir="runs/retrieval"):
+    """Write runs/retrieval/oracle__{split}.jsonl (or oracle{k}__ for k > 1)."""
+    run = oracle_run(read_jsonl(f"{data_dir}/{split}_passages.jsonl"), k)
+    name = "oracle" if k == 1 else f"oracle{k}"
+    save_run(f"{runs_dir}/{name}__{split}.jsonl", run)
     return run
