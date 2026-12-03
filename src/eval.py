@@ -57,3 +57,24 @@ def get_ground_truths(answer):
 
 
 # --- end of official code
+
+### Answer matching
+
+def clean_aliases(aliases):
+    """Normalise, drop empty strings, remove duplicates (keeps order)."""
+    seen, out = set(), []
+    for a in aliases:
+        n = normalize_answer(a)
+        if n and n not in seen:
+            seen.add(n)
+            out.append(n)
+    return out
+
+
+def contains_answer(text, aliases):
+    """True if any alias appears in `text` as whole words, after normalisation.
+    `aliases` must come from clean_aliases()."""
+    padded = f" {normalize_answer(text)} "
+    return any(f" {a} " in padded for a in aliases)
+
+
