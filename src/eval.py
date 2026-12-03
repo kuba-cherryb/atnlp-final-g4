@@ -1,5 +1,6 @@
 import re
 import string
+import random
 from collections import Counter
 
 # --- Copied verbatim from evaluation/triviaqa_evaluation.py,
@@ -78,3 +79,43 @@ def contains_answer(text, aliases):
     return any(f" {a} " in padded for a in aliases)
 
 
+### Retrieval evaluation  
+
+def gold_passages(passages):
+    """{question_id: set of passage_ids whose body contains the answer}"""
+    gold = {}
+    for p in passages:
+        gold.setdefault(p["question_id"], set())
+        if p["has_answer"]:
+            gold[p["question_id"]].add(p["passage_id"])
+    return gold
+
+
+def recall_at_k(run, gold, question_ids, ks=(1, 5, 10, 20, 50)):
+    """% of questions with at least one gold passage in the top k.
+    run: {question_id: [passage_id, ...]} best first; missing questions count as misses."""
+    out = {}
+    for k in ks:
+        hits = sum(
+            any(pid in gold.get(q, set()) for pid in run.get(q, [])[:k])
+            for q in question_ids
+        )
+        out[f"R@{k}"] = round(100 * hits / len(question_ids), 1)
+    return out
+
+
+def lead_run(passages):
+    """Passages in document order: a no-retrieval baseline."""
+    run = {}
+    for p in passages:
+        run.setdefault(p["question_id"], []).append(p["passage_id"])
+    return run
+
+
+def random_run(passages, seed=42):
+    """Passages in random order: the floor any retriever must beat."""
+    rng = random.Random(seed)
+    run = lead_run(passages)
+    for pids in run.values():
+        rng.shuffle(pids)
+    return run

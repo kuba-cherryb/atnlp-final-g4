@@ -13,3 +13,9 @@ def write_jsonl(path, records):
 def read_jsonl(path):
     with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
+
+
+def load_run(path):
+    """Ranking file -> {question_id: [passage_id, ...]} best first."""
+    return {r["question_id"]: [x["passage_id"] for x in r["ranked"]]
+            for r in read_jsonl(path)}
