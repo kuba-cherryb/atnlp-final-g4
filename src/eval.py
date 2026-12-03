@@ -1,8 +1,10 @@
 import re
+import csv
 import string
 import random
+from pathlib import Path
 from collections import Counter
-from src.utils import read_jsonl, save_run
+from src.utils import read_jsonl, save_run, write_jsonl
 
 # --- Copied verbatim from evaluation/triviaqa_evaluation.py,
 # --- github.com/mandarjoshi90/triviaqa (Apache-2.0). Do not edit.
@@ -139,3 +141,52 @@ def write_oracle(split, k=1, data_dir="data/processed", runs_dir="runs/retrieval
     name = "oracle" if k == 1 else f"oracle{k}"
     save_run(f"{runs_dir}/{name}__{split}.jsonl", run)
     return run
+
+### QA evaluation 
+
+def score_answers(answers, questions):
+    """Per-question EM/F1 with the official functions.
+    answers: {question_id: answer}. Missing answers score 0."""
+    rows = []
+    for q in questions:
+        pred = answers.get(q["question_id"])
+        if pred is None:
+            em, f1 = 0.0, 0.0
+        else:
+            gts = q["normalized_aliases"]
+            em = float(metric_max_over_ground_truths(exact_match_score, pred, gts))
+            f1 = metric_max_over_ground_truths(f1_score, pred, gts)
+        rows.append({"question_id": q["question_id"], "answer": pred, "em": em, "f1": f1})
+    return rows
+
+
+def score_generation_file(path, questions, only_answered=False):
+    answers = {r["question_id"]: r["answer"] for r in read_jsonl(path)}
+    if only_answered:
+        questions = [q for q in questions if q["question_id"] in answers]
+    rows = score_answers(answers, questions)
+    n = len(rows)
+    summary = {
+        "EM": round(100 * sum(r["em"] for r in rows) / n, 1),
+        "F1": round(100 * sum(r["f1"] for r in rows) / n, 1),
+        "answered": sum(r["answer"] is not None for r in rows),
+        "questions": n,
+    }
+    return rows, summary
+
+
+def score_all(split, only_answered=False, data_dir="data/processed", runs_dir="runs"):
+    """Score every runs/generation/{model}__{condition}__{split}.jsonl.
+    Writes per-question scores to runs/scores/ and the table to results/qa_{split}.csv."""
+    questions = read_jsonl(f"{data_dir}/{split}_questions.jsonl")
+    table = []
+    for path in sorted(Path(f"{runs_dir}/generation").glob(f"*__{split}.jsonl")):
+        model, condition, _ = path.stem.split("__")
+        rows, summary = score_generation_file(path, questions, only_answered)
+        write_jsonl(f"{runs_dir}/scores/{path.name}", rows)
+        table.append({"model": model, "condition": condition, **summary})
+    with open(f"results/qa_{split}.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["model", "condition", "EM", "F1", "answered", "questions"])
+        w.writeheader()
+        w.writerows(table)
+    return table
