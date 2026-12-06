@@ -109,7 +109,7 @@ Names must not contain `__`.
 | ✅ | Repository, splits, passages, shared files |
 | ✅ | Evaluation code: answer matching, Recall@k (+ lead/random baselines), oracle passages, EM/F1 |
 | ⏳ | End-to-end check on 50 questions (Thu 3 Dec) |
-| ⬜ | BM25 and dense retrieval, Recall@1/5/10 (Sun 6 Dec) |
+| ✅ | BM25, TF-IDF, dense and hybrid retrieval, Recall@1/5/10 (Sun 6 Dec) |
 | ⬜ | Closed-book / oracle / RAG for 2 models on the test set (Sun 6 Dec) |
 | ⬜ | Analysis: retrieved × correct, helps/hurts vs. closed-book |
 | ⬜ | Poster (Thu 10 Dec) |
@@ -129,6 +129,23 @@ Names must not contain `__`.
 |---|---|---|---|---|---|
 | Lead (document order) | 57.9 | 77.8 | 83.8 | 89.2 | 96.0 |
 | Random (seed 42) | 27.9 | 64.3 | 79.5 | 91.9 | 98.7 |
+
+### Retrieval results (test)
+
+Configurations chosen on `val500` only (all variants: `results/retrieval_val500_tuning.csv`);
+the test set was run once with the final configurations.
+
+| Method | R@1 | R@5 | R@10 | R@20 | R@50 |
+|---|---|---|---|---|---|
+| Lead (document order) | 57.9 | 77.8 | 83.8 | 89.2 | 96.0 |
+| TF-IDF (stemmed, no stopwords, pool IDF) | 73.1 | 96.0 | 98.7 | 99.7 | 100.0 |
+| BM25 (k1=1.2, b=0.75, split IDF, title + body) | 74.1 | 95.6 | 99.0 | 99.7 | 100.0 |
+| Dense, `intfloat/e5-base-v2` (title + body) | 81.5 | 97.6 | 99.0 | 100.0 | 100.0 |
+| **Hybrid: 0.3 · BM25 + 0.7 · dense** (min-max normalised scores) | **82.5** | **97.6** | **99.3** | **100.0** | **100.0** |
+
+On `val500`, dense models rank e5-base (R@1 78.2) > bge-small (74.0) > DPR (71.4) > MiniLM (70.0);
+weighted fusion beats reciprocal rank fusion. Reproduce with `python -m src.retrieval.run test`
+(needs `pip install -r requirements.txt`).
 
 ## Acknowledgements
 
