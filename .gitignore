@@ -1,2 +1,8 @@
 ﻿data/processed/
 runs/retrieval
+.venv/
+data/
+runs/
+__pycache__/
+*.pyc
+.DS_Store
