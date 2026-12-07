@@ -78,7 +78,7 @@ def main():
                     if not ctx:
                         continue
                     
-                prompt = prompt_template(q["question_id"], ctx)
+                prompt = prompt_template(q["question"], ctx)
                 messages = [{"role": "user", "content": prompt}]
                 texts.append(tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True))
                 kept.append(q)
