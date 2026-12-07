@@ -37,8 +37,7 @@ def main():
     
     #3: Output file + resuming
     os.makedirs("runs/generation", exist_ok=True)
-    if args.k is None: 
-            output_path = f"runs/generation/{args.model}__{condition}__{args.split}.jsonl"
+    output_path = f"runs/generation/{args.model}__{condition}__{args.split}.jsonl"
     done = set()
 
     if os.path.exists(output_path):
