@@ -102,7 +102,7 @@ def main():
                     "question_id": q["question_id"],
                     "model": args.model,
                     "condition": args.condition,
-                    "k": k
+                    "k": k,
                     "answer": clean_answer(ans),
                     "prompt_tokens": n_tok,
                     "latency_s": round(latency, 3)
