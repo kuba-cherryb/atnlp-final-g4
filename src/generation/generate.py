@@ -38,3 +38,9 @@ def main():
     os.makedirs("runs/generation", exist_ok=True)
     output_path = f"runs/generation/{args.model}__{args.condition}__{args.split}.jsonl"
     done = set()
+
+    if os.path.exists(output_path):
+        done = {r["question_id"] for r in read_jsonl(output_path)}
+    td = [q for q in questions if q["question_id"] not in done]
+    print(f"{len(done)} already finished, {len(td)} still needs to be doen -> {output_path}")
+    
