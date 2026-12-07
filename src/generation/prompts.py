@@ -1,6 +1,6 @@
 def prompt_template(question, passages=None):
     prompt = (
-        "Answer the question with a short phrase. Do not explain it\n\n"
+        "Answer the question in a few words. If you are not sure, give your best guess.\n\n"
         f"Question: {question}\n"
     )
     if passages:
