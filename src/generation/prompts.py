@@ -1,6 +1,6 @@
 def prompt_template(question, passages=None):
     prompt = (
-        "Answer the question in short.\n\n"
+        "Answer the question with a short phrase. Do not explain it\n\n"
         f"Question: {question}\n"
     )
     if passages:
@@ -22,4 +22,6 @@ def clean_answer(text:str) -> str:
     if len(answer) >= 2 and answer[0] == answer[-1] and answer[0] in {'"', "'"}:
         answer = answer[1:-1].strip()
         
+    answer= answer.rstrip(" .")
+    
     return answer
