@@ -110,7 +110,7 @@ Names must not contain `__`.
 | ✅ | Evaluation code: answer matching, Recall@k (+ lead/random baselines), oracle passages, EM/F1 |
 | ⏳ | End-to-end check on 50 questions (Thu 3 Dec) |
 | ✅ | BM25, TF-IDF, dense and hybrid retrieval, Recall@1/5/10 (Sun 6 Dec) |
-| ⬜ | Closed-book / oracle / RAG for 2 models on the test set (Sun 6 Dec) |
+| ✅ | Closed-book / oracle / RAG for 2 models on the test set (Sun 6 Dec) |
 | ⬜ | Analysis: retrieved × correct, helps/hurts vs. closed-book |
 | ⬜ | Poster (Thu 10 Dec) |
 | ⬜ | Extensions: reranker, LLM-as-a-judge |
@@ -155,3 +155,21 @@ and `get_ground_truths` in `src/eval.py` are copied from the official TriviaQA e
 
 <!-- Edit to match the course's policy on AI tools: -->
 Parts of the code were developed with the help of an AI assistant (Claude) and reviewed by the team.
+
+
+
+## Full test run results
+| **Model** | **Condition** | **EM** | **F1** |  
+|---|---|---|---
+| *qwen25-7b* | closed book | 56.2 | 61.8 |  
+| | oracle | 82.2 | 86.3  |  
+| | rag bm25 | 85.9 | 90.0 |
+| | rag dense | 84.2 | 90.1 |  
+| | rag hybrid | 85.9 | 91.1 |  
+| *llama31-8b* | closed book | 72.7 | 78.4 |
+| | oracle | 84.2 | 88.4 |
+| | rag bm25 | 80.1 | 84.6 |
+| | rag dense | 80.5 | 85.9 |
+| | rag hybrid | 79.8 | 85.4 |
+
+
