@@ -1,8 +1,36 @@
 from src.utils import read_jsonl, load_run
 from src.generation.prompts import prompt_template, clean_answer
-import json, os, argparse
+import json, os, argparse, time, torch
 
+MODELS = { "llama31-8b": "meta-llama/Llama-3.1-8B-Instruct", "qwen25-7b": "Qwen/Qwen2.5-7B-Instruct",}
 
-questions = read_jsonl("data/processed/val500_questions.jsonl")
-passages = {(p["question_id"], p["passage_id"]): p
-            for p in read_jsonl("data/processed/val500_passages.jsonl")}
+CONDITIONS = {"closed-book": (None, 0), "oracle": ("oracle",1), "rag_bm25": ("bm25", 5), "rag_dense": ("dense", 5), "rag_hybrid": ("hybrid",5),}
+
+def main():
+    #1: Read options typed on command line
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", required=True, choices=MODELS)
+    parser.add_argument("--condition",required=True, choices=CONDITIONS)
+    parser.add_argument("--split", default="val500")
+    parser.add_argument("--k", type=int, default=None)
+    parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--batch_size", type=int, default=8)
+    
+    args = parser.parse_args()
+    
+    run_name, default_k = CONDITIONS[args.condition]
+    k = default_k if args.k is None else args._get_kwargs
+    
+    
+    #2: load questions and passages and rankings if needed
+    questions = read_jsonl("data/processed/{args.split}_questions.jsonl")
+    if args.limit:
+        questions = questions[ : args.limit]
+    
+    passages, ranked = {}, {}
+    if run_name:    
+        passages = {(p["question_id"], p["passage_id"]): p
+                    for p in read_jsonl("data/processed/{args.split}_passages.jsonl")}
+    ranked = load_run(f"runs/retrieval/{run_name}__{args.split}.jsonl")
+    
+    
