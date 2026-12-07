@@ -229,3 +229,42 @@ def write_retrieval_vs_qa(split, k=5, models=("llama31-8b", "qwen25-7b"),
         w.writeheader()
         w.writerows(table)
     return table
+
+
+def load_em(path):
+    """Per-question score file -> {question_id: em}"""
+    return {r["question_id"]: r["em"] for r in read_jsonl(path)}
+
+def compare_conditions(base, other):
+    """Per-question comparison of two conditions by EM.
+    base, other: {question_id: em}, e.g. closed-book vs. RAG. Returns {group: [question_id, ...]}."""
+    groups = {"helps": [], "hurts": [], "both_correct": [], "both_wrong": []}
+    for q, em in base.items():
+        b, o = em == 1, other.get(q, 0) == 1
+        if o and not b:
+            groups["helps"].append(q)
+        elif b and not o:
+            groups["hurts"].append(q)
+        elif b:
+            groups["both_correct"].append(q)
+        else:
+            groups["both_wrong"].append(q)
+    return groups
+
+def write_helps_hurts(split, models=("llama31-8b", "qwen25-7b"),
+                      conditions=("oracle", "rag_bm25", "rag_dense", "rag_hybrid"), runs_dir="runs"):
+    """compare_conditions(closed_book, condition) for every model -> results/helps_hurts_{split}.csv"""
+    table = []
+    for model in models:
+        base = load_em(f"{runs_dir}/scores/{model}__closed_book__{split}.jsonl")
+        for cond in conditions:
+            other = load_em(f"{runs_dir}/scores/{model}__{cond}__{split}.jsonl")
+            groups = compare_conditions(base, other)
+            table.append({"model": model, "condition": cond,
+                          **{g: len(qs) for g, qs in groups.items()}})
+    with open(f"results/helps_hurts_{split}.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(table[0]))
+        w.writeheader()
+        w.writerows(table)
+    return table
+

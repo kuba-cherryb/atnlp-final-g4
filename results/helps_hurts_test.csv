@@ -1,0 +1,9 @@
+model,condition,helps,hurts,both_correct,both_wrong
+llama31-8b,oracle,51,17,199,30
+llama31-8b,rag_bm25,55,33,183,26
+llama31-8b,rag_dense,55,32,184,26
+llama31-8b,rag_hybrid,55,34,182,26
+qwen25-7b,oracle,91,14,153,39
+qwen25-7b,rag_bm25,101,13,154,29
+qwen25-7b,rag_dense,100,17,150,30
+qwen25-7b,rag_hybrid,104,16,151,26
