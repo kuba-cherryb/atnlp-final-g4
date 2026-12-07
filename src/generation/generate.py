@@ -45,11 +45,73 @@ def main():
     print(f"{len(done)} already finished, {len(td)} still needs to be doen -> {output_path}")
     
     
-    #Load model
+    #4: Load model
     model_id = MODELS[args.model]
+    
+    tokenizer = AutoTokenizer.from_pretrained(model_id)
+    tokenizer.padding_side = "left"
+    
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+        
     model = AutoModelForCausalLM.from_pretrained(
         model_id,
         quantization_config=BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_compute_dtype=torch.float16,bnb_4bit_quant_type="nf4"),
         device_map="auto"
     )
     model.eval()
+    
+    
+    #5: Generate answers
+    with open(output_path, "a", encoding="utf-8") as out:
+        for start in range(0, len(td), args.batch_size):
+            batch = td[start: start + args.batch_size]
+            
+            texts, kept = [], []
+            
+            for q in batch:
+                ctx = []
+                
+                if run_name:
+                    for pid in ranked.get(q["question_id"], [])[:k]:
+                        ctx.append(passages[(q["question_id"],pid)])
+                    if not ctx:
+                        continue
+                    
+                prompt = prompt_template(q["question_id"], ctx)
+                messages = [{"role": "user", "content": prompt}]
+                texts.append(tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True))
+                kept.append(q)
+                
+            if not kept:
+                continue
+                
+            inputs = tokenizer(texts, return_tensors="pt", padding=True, add_special_tokens=False).to(model.device)
+            
+            t0= time.time()
+            with torch.no_grad():
+                output = model.generate(**inputs, max_new_tokens=32, do_sample=False, pad_token_id=tokenizer.pad_token_id)
+            latency = (time.time() - t0) / len(kept)
+            
+            new_tokens = output[:, inputs["input_ids"].shape[1]:]
+            answers = tokenizer.batch_decode(new_tokens, skip_special_tokens=True)
+            prompt_lens = inputs["attention_mask"].sum(dim=1).tolist()
+            
+            for q, ans, n_tok, in zip(kept, answers, prompt_lens):
+                out.write(json.dumps({
+                    "question_id": q["question_id"],
+                    "model": args.model,
+                    "condition": args.condition,
+                    "k": k
+                    "answer": clean_answer(ans),
+                    "prompt_tokens": n_tok,
+                    "latency_s": round(latency, 3)
+                }) + "\n")
+                
+            out.flush()
+            print(f"{start + len(batch)}/{len(td)}")
+
+if __name__ == "__main__":
+    main()
+                
+                            
