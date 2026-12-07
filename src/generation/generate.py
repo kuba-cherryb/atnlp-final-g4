@@ -5,7 +5,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 MODELS = { "llama31-8b": "meta-llama/Llama-3.1-8B-Instruct", "qwen25-7b": "Qwen/Qwen2.5-7B-Instruct",}
 
-CONDITIONS = {"closed-book": (None, 0), "oracle": ("oracle",1), "rag_bm25": ("bm25", 5), "rag_dense": ("dense", 5), "rag_hybrid": ("hybrid",5),}
+CONDITIONS = {"closed_book": (None, 0), "oracle": ("oracle",1), "rag_bm25": ("bm25", 5), "rag_dense": ("dense", 5), "rag_hybrid": ("hybrid",5),}
 
 def main():
     #1: Read options typed on command line
