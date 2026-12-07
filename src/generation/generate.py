@@ -1,6 +1,7 @@
 from src.utils import read_jsonl, load_run
 from src.generation.prompts import prompt_template, clean_answer
 import json, os, argparse, time, torch
+from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
 MODELS = { "llama31-8b": "meta-llama/Llama-3.1-8B-Instruct", "qwen25-7b": "Qwen/Qwen2.5-7B-Instruct",}
 
@@ -17,7 +18,6 @@ def main():
     parser.add_argument("--batch_size", type=int, default=8)
     
     args = parser.parse_args()
-    
     run_name, default_k = CONDITIONS[args.condition]
     k = default_k if args.k is None else args._get_kwargs
     
@@ -31,6 +31,10 @@ def main():
     if run_name:    
         passages = {(p["question_id"], p["passage_id"]): p
                     for p in read_jsonl("data/processed/{args.split}_passages.jsonl")}
-    ranked = load_run(f"runs/retrieval/{run_name}__{args.split}.jsonl")
+        ranked = load_run(f"runs/retrieval/{run_name}__{args.split}.jsonl")
     
     
+    #3: Output file + resuming
+    os.makedirs("runs/generation", exist_ok=True)
+    output_path = f"runs/generation/{args.model}__{args.condition}__{args.split}.jsonl"
+    done = set()
