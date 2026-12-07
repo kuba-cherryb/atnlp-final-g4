@@ -19,8 +19,9 @@ def main():
     
     args = parser.parse_args()
     run_name, default_k = CONDITIONS[args.condition]
-    k = default_k if args.k is None else args._get_kwargs
-    
+    k = default_k if args.k is None else args.k
+    condition = args.condition if args.k is None else f"{args.condition}-k{args.k}"
+
     
     #2: load questions and passages and rankings if needed
     questions = read_jsonl(f"data/processed/{args.split}_questions.jsonl")
@@ -36,7 +37,8 @@ def main():
     
     #3: Output file + resuming
     os.makedirs("runs/generation", exist_ok=True)
-    output_path = f"runs/generation/{args.model}__{args.condition}__{args.split}.jsonl"
+    if args.k is None: 
+            output_path = f"runs/generation/{args.model}__{condition}__{args.split}.jsonl"
     done = set()
 
     if os.path.exists(output_path):
