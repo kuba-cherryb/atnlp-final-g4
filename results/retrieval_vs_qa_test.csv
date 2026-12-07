@@ -1,0 +1,7 @@
+model,retriever,k,retrieved_correct,retrieved_wrong,missed_correct,missed_wrong
+llama31-8b,bm25,5,230,54,8,5
+llama31-8b,dense,5,235,55,4,3
+llama31-8b,hybrid,5,233,57,4,3
+qwen25-7b,bm25,5,250,34,5,8
+qwen25-7b,dense,5,247,43,3,4
+qwen25-7b,hybrid,5,252,38,3,4

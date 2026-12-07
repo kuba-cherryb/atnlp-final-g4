@@ -4,7 +4,8 @@ import string
 import random
 from pathlib import Path
 from collections import Counter
-from src.utils import read_jsonl, save_run, write_jsonl
+from src.utils import read_jsonl, save_run, write_jsonl, load_run
+
 
 # --- Copied verbatim from evaluation/triviaqa_evaluation.py,
 # --- github.com/mandarjoshi90/triviaqa (Apache-2.0). Do not edit.
@@ -187,6 +188,44 @@ def score_all(split, only_answered=False, data_dir="data/processed", runs_dir="r
         table.append({"model": model, "condition": condition, **summary})
     with open(f"results/qa_{split}.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["model", "condition", "EM", "F1", "answered", "questions"])
+        w.writeheader()
+        w.writerows(table)
+    return table
+
+
+### Retrieval / Generator Analysis
+
+
+# confusion matrix, hehe
+def retrieval_vs_qa(run, gold, scores, k=5):
+    """2x2 of 'answer in the top-k passages' x 'answered correctly (EM)'.
+    run: {question_id: [passage_id, ...]}, gold: from gold_passages(),
+    scores: {question_id: em}. Returns {cell: [question_id, ...]}."""
+    cells = {"retrieved_correct": [], "retrieved_wrong": [],
+             "missed_correct": [], "missed_wrong": []}
+    for q, em in scores.items():
+        hit = any(pid in gold.get(q, set()) for pid in run.get(q, [])[:k])
+        cell = ("retrieved" if hit else "missed") + ("_correct" if em == 1 else "_wrong")
+        cells[cell].append(q)
+    return cells
+
+
+def write_retrieval_vs_qa(split, k=5, models=("llama31-8b", "qwen25-7b"),
+                          methods=("bm25", "dense", "hybrid"),
+                          data_dir="data/processed", runs_dir="runs"):
+    """Counts of retrieval_vs_qa for every model x retriever -> results/retrieval_vs_qa_{split}.csv"""
+    gold = gold_passages(read_jsonl(f"{data_dir}/{split}_passages.jsonl"))
+    table = []
+    for model in models:
+        for method in methods:
+            run = load_run(f"{runs_dir}/retrieval/{method}__{split}.jsonl")
+            scores = {r["question_id"]: r["em"]
+                      for r in read_jsonl(f"{runs_dir}/scores/{model}__rag_{method}__{split}.jsonl")}
+            cells = retrieval_vs_qa(run, gold, scores, k)
+            table.append({"model": model, "retriever": method, "k": k,
+                          **{c: len(qs) for c, qs in cells.items()}})
+    with open(f"results/retrieval_vs_qa_{split}.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(table[0]))
         w.writeheader()
         w.writerows(table)
     return table
