@@ -42,7 +42,7 @@ def main():
     if os.path.exists(output_path):
         done = {r["question_id"] for r in read_jsonl(output_path)}
     td = [q for q in questions if q["question_id"] not in done]
-    print(f"{len(done)} already finished, {len(td)} still needs to be doen -> {output_path}")
+    print(f"{len(done)} already finished, {len(td)} still needs to be done -> {output_path}")
     
     
     #4: Load model
