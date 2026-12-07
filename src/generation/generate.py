@@ -23,14 +23,14 @@ def main():
     
     
     #2: load questions and passages and rankings if needed
-    questions = read_jsonl("data/processed/{args.split}_questions.jsonl")
+    questions = read_jsonl(f"data/processed/{args.split}_questions.jsonl")
     if args.limit:
         questions = questions[ : args.limit]
     
     passages, ranked = {}, {}
     if run_name:    
         passages = {(p["question_id"], p["passage_id"]): p
-                    for p in read_jsonl("data/processed/{args.split}_passages.jsonl")}
+                    for p in read_jsonl(f"data/processed/{args.split}_passages.jsonl")}
         ranked = load_run(f"runs/retrieval/{run_name}__{args.split}.jsonl")
     
     
