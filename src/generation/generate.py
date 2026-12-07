@@ -44,3 +44,12 @@ def main():
     td = [q for q in questions if q["question_id"] not in done]
     print(f"{len(done)} already finished, {len(td)} still needs to be doen -> {output_path}")
     
+    
+    #Load model
+    model_id = MODELS[args.model]
+    model = AutoModelForCausalLM.from_pretrained(
+        model_id,
+        quantization_config=BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_compute_dtype=torch.float16,bnb_4bit_quant_type="nf4"),
+        device_map="auto"
+    )
+    model.eval()
