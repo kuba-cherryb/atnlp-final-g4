@@ -268,3 +268,41 @@ def write_helps_hurts(split, models=("llama31-8b", "qwen25-7b"),
         w.writerows(table)
     return table
 
+def write_examples(split, model, method="hybrid", n=10, k=5, seed=42,
+                   data_dir="data/processed", runs_dir="runs"):
+    """Up to n random questions per analysis group for one model, to pick
+    qualitative examples from -> results/examples_{model}_{method}_{split}.csv"""
+    questions = {q["question_id"]: q for q in read_jsonl(f"{data_dir}/{split}_questions.jsonl")}
+    gold = gold_passages(read_jsonl(f"{data_dir}/{split}_passages.jsonl"))
+    run = load_run(f"{runs_dir}/retrieval/{method}__{split}.jsonl")
+    cb, rag, orc = ({r["question_id"]: r for r in read_jsonl(f"{runs_dir}/scores/{model}__{c}__{split}.jsonl")}
+                    for c in ("closed_book", f"rag_{method}", "oracle"))
+
+    groups = compare_conditions({q: r["em"] for q, r in cb.items()},
+                                {q: r["em"] for q, r in rag.items()})
+    rvq = retrieval_vs_qa(run, gold, {q: r["em"] for q, r in rag.items()}, k)
+    groups["retrieved_wrong"] = rvq["retrieved_wrong"]
+    groups["missed_correct"] = rvq["missed_correct"]
+
+    rng = random.Random(seed)
+    rows = []
+    for group in ("helps", "hurts", "both_wrong", "retrieved_wrong", "missed_correct"):
+        for q in rng.sample(groups[group], min(n, len(groups[group]))):
+            rows.append({
+                "group": group,
+                "question_id": q,
+                "question": questions[q]["question"],
+                "gold": questions[q]["answer"],
+                "accepted": " | ".join(questions[q]["normalized_aliases"][:5]),
+                "closed_book": cb[q]["answer"],
+                "rag": rag[q]["answer"],
+                "oracle": orc[q]["answer"],
+                "rag_f1": round(rag[q]["f1"], 2),
+                f"answer_in_top{k}": any(pid in gold.get(q, set()) for pid in run.get(q, [])[:k]),
+            })
+    path = f"results/examples_{model}_{method}_{split}.csv"
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    return rows
