@@ -16,5 +16,14 @@
     "passages_per_question_max": 273,
     "no_gold_passage": 0,
     "pct_no_gold_passage": 0.0
+  },
+  {
+    "split": "val",
+    "questions": 7900,
+    "passages": 536975,
+    "passages_per_question_median": 52.0,
+    "passages_per_question_max": 729,
+    "no_gold_passage": 64,
+    "pct_no_gold_passage": 0.8
   }
 ]

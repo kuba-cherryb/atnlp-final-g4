@@ -2,6 +2,7 @@
 import json
 import random
 import statistics
+from pathlib import Path
 from src.utils import write_jsonl
 from src.passages import make_passages
 from src.eval import clean_aliases, get_ground_truths
@@ -79,12 +80,23 @@ def build(triviaqa_dir, out_dir="data/processed", passage_splits=("val500", "tes
             "no_gold_passage": no_gold,
             "pct_no_gold_passage": round(100 * no_gold / len(questions), 1),
         })
+    stats = merge_stats("results/data_stats.json", stats)
     with open("results/data_stats.json", "w") as f:
         json.dump(stats, f, indent=2)
     return stats
 
+def merge_stats(path, new):
+    """Old stats from `path` for splits not rebuilt now, followed by the new ones."""
+    old = []
+    if Path(path).exists():
+        with open(path) as f:
+            old = json.load(f)
+    rebuilt = {s["split"] for s in new}
+    return [s for s in old if s["split"] not in rebuilt] + new
+
 
 if __name__ == "__main__":
     import sys
-    for s in build(sys.argv[1]):
+    passage_splits = tuple(sys.argv[2:]) or ("val500", "test")
+    for s in build(sys.argv[1], passage_splits=passage_splits):
         print(s)
