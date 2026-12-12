@@ -55,6 +55,21 @@ def draw_judge_sample(split="test", out="annotations/judge_sample.csv",
     print(f"{len(rows)} rows -> {out}")
     return rows
 
+def make_second_sheet(n=30, src="annotations/judge_sample.csv",
+                      out="annotations/judge_sample_second.csv"):
+    """The first n rows of the main sheet with empty labels, for a blind second annotator."""
+    with open(src, encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))[:n]
+    for r in rows:
+        r["human_label"], r["annotator"] = "", ""
+    with open(out, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=COLUMNS)
+        w.writeheader()
+        w.writerows(rows)
+    print(f"{len(rows)} rows -> {out}")
+
 
 if __name__ == "__main__":
     draw_judge_sample()
+
+    
