@@ -1,0 +1,2 @@
+model,retriever,k,retrieved_correct,retrieved_wrong,missed_correct,missed_wrong
+qwen25-7b,hybrid,5,5853,1470,143,434
