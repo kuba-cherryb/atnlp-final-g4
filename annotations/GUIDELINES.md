@@ -21,6 +21,8 @@ up before you finish.
 | Several answers hedged together ("either X or Y") | 0 |
 | Refusal or no answer ("I don't know", "not mentioned in the text") | 0 |
 | Wrong | 0 |
+| Sole name instead of name + surname | 0 |
+| More formal name | 1 | 
 
 Add a row the first time you meet a new kind of case, so later rows are
 labelled the same way.
