@@ -12,7 +12,7 @@ We evaluate the two parts separately and against two baselines:
 - **Retriever:** Recall@k, the share of questions with at least one answer-bearing passage in the top k.
 - **Generator:** Exact Match and F1 with the official TriviaQA scoring functions.
 - **Closed-book baseline:** the LLM answers without any passages.
-- **Oracle baseline:** the LLM gets a passage known to contain the answer (upper bound for retrieval).
+- **Oracle baseline:** the LLM gets one passage known to contain the answer (the first answer-bearing passage).
 
 ## Data and splits
 
@@ -21,7 +21,7 @@ TriviaQA RC v1.0, read from the original files (`qa/*.json`, `evidence/wikipedia
 | Split | Definition | Questions |
 |---|---|---|
 | `val` | first 7,900 questions of `wikipedia-train.json`, in file order (required by the assignment) | 7,900 |
-| `val500` | random sample of `val`, seed 42 — for tuning prompts, chunking and k | 500 |
+| `val500` | random sample of `val`, seed 2137 — for tuning prompts, chunking and k | 500 |
 | `test` | `verified-wikipedia-dev.json`, only questions with `QuestionPartOfVerifiedEval` (as the official scorer does) | 297 |
 
 The test set is used only for final numbers.
@@ -63,7 +63,8 @@ Run everything from the repository root.
 
 ```bash
 # 1. Build the shared files (dataset folder next to the repo)
-python3 -m src.data ../triviaqa-rc
+python3 -m src.data ../triviaqa-rc            # questions for all splits, passages for val500 + test
+python3 -m src.data ../triviaqa-rc val        # passages for the full validation set (~550 MB)
 ```
 
 ```python
@@ -82,7 +83,15 @@ write_oracle("test")
 from src.eval import score_all
 score_all("test")                       # missing answers count as 0
 score_all("test", only_answered=True)   # for partial runs
+
+# results/qa_{split}.csv also reports EM/F1 on the answerable subset
+# (questions with at least one answer-bearing passage)
 ```
+```bash
+# 5. Draw the annotation sample for the LLM judge -> annotations/judge_sample.csv
+python3 -m src.annotation
+```
+
 
 ## File formats
 
@@ -97,6 +106,8 @@ runs/generation/{model}__{condition}__{split}.jsonl
   {"question_id", "model", "condition", "k", "answer", "prompt_tokens", "latency_s"}
 runs/scores/{model}__{condition}__{split}.jsonl
   {"question_id", "answer", "em", "f1"}
+annotations/judge_sample.csv
+  question_id, model, condition, question, gold_aliases, answer, human_label, annotator
 ```
 
 `condition` ∈ `closed_book`, `oracle`, `rag_bm25`, `rag_dense`, `rag_hybrid`, `rag_rerank`.
@@ -108,20 +119,23 @@ Names must not contain `__`.
 |---|---|
 | ✅ | Repository, splits, passages, shared files |
 | ✅ | Evaluation code: answer matching, Recall@k (+ lead/random baselines), oracle passages, EM/F1 |
-| ⏳ | End-to-end check on 50 questions (Thu 3 Dec) |
-| ✅ | BM25, TF-IDF, dense and hybrid retrieval, Recall@1/5/10 (Sun 6 Dec) |
-| ✅ | Closed-book / oracle / RAG for 2 models on the test set (Sun 6 Dec) |
-| ⬜ | Analysis: retrieved × correct, helps/hurts vs. closed-book |
-| ⬜ | Poster (Thu 10 Dec) |
-| ⬜ | Extensions: reranker, LLM-as-a-judge |
+| ✅ | BM25, TF-IDF, dense and hybrid retrieval, Recall@1/5/10 |
+| ✅ | Closed-book / oracle / RAG for 2 models on the test set |
+| ✅ | Analysis: retrieved × correct, helps/hurts vs. closed-book |
+| ✅ | Poster (Thu 10 Dec) |
+| ✅ | Human annotations for the LLM judge (150 rows) |
+| ⏳ | Full validation run: Qwen, closed-book + hybrid RAG on 7,900 questions |
+| ⏳ | Extensions: reranker, LLM-as-a-judge |
 | ⬜ | Report and final code (Fri 18 Dec) |
 
 ### Data statistics
 
 | Split | Questions | Passages | Passages / question (median, max) | Questions with no answer-bearing passage |
 |---|---|---|---|---|
+| val | 7,900 | 536,975 | 52, 729 | 64 (0.8%) |
 | val500 | 500 | 33,383 | 51, 485 | 1 (0.2%) |
 | test | 297 | 23,220 | 65, 273 | 0 |
+
 
 ### Reference retrieval baselines (test)
 
@@ -147,29 +161,92 @@ On `val500`, dense models rank e5-base (R@1 78.2) > bge-small (74.0) > DPR (71.4
 weighted fusion beats reciprocal rank fusion. Reproduce with `python -m src.retrieval.run test`
 (needs `pip install -r requirements.txt`).
 
+### QA results on test dataset
+
+From `results/qa_test.csv`. All 297 test questions have an answer-bearing passage,
+so the answerable-subset columns equal these.
+
+
+| model | condition | EM | F1 |
+|---|---|---|---|
+| llama31-8b | closed_book | 72.7 | 78.4 |
+| llama31-8b | oracle | 84.2 | 88.4 |
+| llama31-8b | rag_bm25 | 80.1 | 84.6 |
+| llama31-8b | rag_dense | 80.5 | 85.9 |
+| llama31-8b | rag_hybrid | 79.8 | 85.4 |
+| qwen25-7b | closed_book | 56.2 | 61.8 |
+| qwen25-7b | oracle | 82.2 | 86.3 |
+| qwen25-7b | rag_bm25 | 85.9 | 90.0 |
+| qwen25-7b | rag_dense | 84.2 | 90.1 |
+| qwen25-7b | rag_hybrid | 85.9 | 91.1 |
+
+### Retrieval vs Answer
+
+Answer in the top-5 passages × answered correctly (`results/retrieval_vs_qa_test.csv`):
+
+
+| model | retriever | k | retrieved_correct | retrieved_wrong | missed_correct | missed_wrong |
+|---|---|---|---|---|---|---|
+| llama31-8b | bm25 | 5 | 230 | 54 | 8 | 5 |
+| llama31-8b | dense | 5 | 235 | 55 | 4 | 3 |
+| llama31-8b | hybrid | 5 | 233 | 57 | 4 | 3 |
+| qwen25-7b | bm25 | 5 | 250 | 34 | 5 | 8 |
+| qwen25-7b | dense | 5 | 247 | 43 | 3 | 4 |
+| qwen25-7b | hybrid | 5 | 252 | 38 | 3 | 4 |
+
+RAG and oracle vs. closed-book, per question (`results/helps_hurts_test.csv`):
+
+| model | condition | helps | hurts | both_correct | both_wrong |
+|---|---|---|---|---|---|
+| llama31-8b | oracle | 51 | 17 | 199 | 30 |
+| llama31-8b | rag_bm25 | 55 | 33 | 183 | 26 |
+| llama31-8b | rag_dense | 55 | 32 | 184 | 26 |
+| llama31-8b | rag_hybrid | 55 | 34 | 182 | 26 |
+| qwen25-7b | oracle | 91 | 14 | 153 | 39 |
+| qwen25-7b | rag_bm25 | 101 | 13 | 154 | 29 |
+| qwen25-7b | rag_dense | 100 | 17 | 150 | 30 |
+| qwen25-7b | rag_hybrid | 104 | 16 | 151 | 26 |
+
+### Full-dataset validation run (7900 questions)
+
+Qwen2.5-7B, closed-book and hybrid RAG (k = 5) on the whole validation set, with the same
+configuration as on test. Validation labels are not human-verified, so they are noisier than test.
+64 questions (0.8%) have no answer-bearing passage; `*_answerable` columns exclude them.
+
+Retrieval (`results/retrieval_val.csv`):
+
+| method | R@1 | R@5 | R@10 | R@20 | R@50 |
+|---|---|---|---|---|---|
+| bm25 | 64.0 | 87.4 | 92.7 | 96.1 | 98.7 |
+| dense | 75.6 | 92.9 | 95.8 | 97.6 | 98.9 |
+| hybrid | 75.6 | 92.7 | 95.7 | 97.6 | 98.9 |
+
+QA (`results/qa_val.csv`):
+
+| model | condition | EM | F1 | EM_answerable | F1_answerable |
+|---|---|---|---|---|---|
+| qwen25-7b | closed_book | 53.5 | 58.5 | 53.7 | 58.6 |
+| qwen25-7b | rag_hybrid | 75.9 | 81.2 | 76.3 | 81.5 |
+
+Analysis (`results/retrieval_vs_qa_val.csv`, `results/helps_hurts_val.csv`):
+
+| model | retriever | k | retrieved_correct | retrieved_wrong | missed_correct | missed_wrong |
+|---|---|---|---|---|---|---|
+| qwen25-7b | hybrid | 5 | 5853 | 1470 | 143 | 434 |
+
+
+| model | condition | helps | hurts | both_correct | both_wrong |
+|---|---|---|---|---|---|
+| qwen25-7b | rag_hybrid | 2260 | 493 | 3736 | 1411 |
+
+RAG generation was ran in two Kaggle sessions since we got an memory error :P 
+Batch size was set to 8 for the first 3,088 questions, then 4. Outputs were resumed by question ID.
+
 ## Acknowledgements
 
 The functions `normalize_answer`, `f1_score`, `exact_match_score`, `metric_max_over_ground_truths`
 and `get_ground_truths` in `src/eval.py` are copied from the official TriviaQA evaluation script
 (github.com/mandarjoshi90/triviaqa, Apache-2.0).
 
-<!-- Edit to match the course's policy on AI tools: -->
-Parts of the code were developed with the help of an AI assistant (Claude) and reviewed by the team.
-
-
-
-## Full test run results
-| **Model** | **Condition** | **EM** | **F1** |  
-|---|---|---|---
-| *qwen25-7b* | closed book | 56.2 | 61.8 |  
-| | oracle | 82.2 | 86.3  |  
-| | rag bm25 | 85.9 | 90.0 |
-| | rag dense | 84.2 | 90.1 |  
-| | rag hybrid | 85.9 | 91.1 |  
-| *llama31-8b* | closed book | 72.7 | 78.4 |
-| | oracle | 84.2 | 88.4 |
-| | rag bm25 | 80.1 | 84.6 |
-| | rag dense | 80.5 | 85.9 |
-| | rag hybrid | 79.8 | 85.4 |
-
-
+## LLM assistance during project development
+Parts of the code were developed with the help of an AI assistants, however reviewed and understood by the team.
