@@ -166,28 +166,45 @@ def score_generation_file(path, questions, only_answered=False):
     if only_answered:
         questions = [q for q in questions if q["question_id"] in answers]
     rows = score_answers(answers, questions)
-    n = len(rows)
     summary = {
-        "EM": round(100 * sum(r["em"] for r in rows) / n, 1),
-        "F1": round(100 * sum(r["f1"] for r in rows) / n, 1),
+        **summarize(rows),
         "answered": sum(r["answer"] is not None for r in rows),
-        "questions": n,
+        "questions": len(rows),
     }
     return rows, summary
 
+def summarize(rows):
+    """EM and F1 in % over a list of per-question score rows."""
+    n = len(rows)
+    return {
+        "EM": round(100 * sum(r["em"] for r in rows) / n, 1),
+        "F1": round(100 * sum(r["f1"] for r in rows) / n, 1),
+    }
+
+
+def answerable_ids(split, data_dir="data/processed"):
+    """IDs of the questions with at least one answer-bearing passage."""
+    gold = gold_passages(read_jsonl(f"{data_dir}/{split}_passages.jsonl"))
+    return {q for q, pids in gold.items() if pids}
 
 def score_all(split, only_answered=False, data_dir="data/processed", runs_dir="runs"):
     """Score every runs/generation/{model}__{condition}__{split}.jsonl.
     Writes per-question scores to runs/scores/ and the table to results/qa_{split}.csv."""
     questions = read_jsonl(f"{data_dir}/{split}_questions.jsonl")
+    answerable = answerable_ids(split, data_dir)
     table = []
     for path in sorted(Path(f"{runs_dir}/generation").glob(f"*__{split}.jsonl")):
         model, condition, _ = path.stem.split("__")
         rows, summary = score_generation_file(path, questions, only_answered)
         write_jsonl(f"{runs_dir}/scores/{path.name}", rows)
-        table.append({"model": model, "condition": condition, **summary})
+        ans_rows = [r for r in rows if r["question_id"] in answerable]
+        ans = summarize(ans_rows)
+        table.append({"model": model, "condition": condition, **summary,
+                      "EM_answerable": ans["EM"], "F1_answerable": ans["F1"],
+                      "answerable": len(ans_rows)})
     with open(f"results/qa_{split}.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["model", "condition", "EM", "F1", "answered", "questions"])
+        w = csv.DictWriter(f, fieldnames=["model", "condition", "EM", "F1", "answered", "questions",
+                                          "EM_answerable", "F1_answerable", "answerable"])
         w.writeheader()
         w.writerows(table)
     return table
