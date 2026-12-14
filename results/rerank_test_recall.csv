@@ -1,0 +1,3 @@
+split,retriever,model,top_n,alpha,R@1,R@3,R@5,R@10,R@20,R@50,ms_per_question,device
+test,hybrid,,,,82.5,96.3,97.6,99.3,100.0,100.0,0.0,
+test,rerank,bge-base,10,0.6,87.2,97.3,98.3,99.3,100.0,100.0,275.9,mps (arm64)
