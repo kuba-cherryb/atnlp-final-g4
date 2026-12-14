@@ -1,0 +1,7 @@
+split,retriever,k,recall,rerank_ms_per_question,model,condition,EM,F1,prompt_tokens,gen_latency_s
+test,hybrid,1,82.5,0.0,qwen25-7b,rag_hybrid-k1,,,,
+test,hybrid,3,96.3,0.0,qwen25-7b,rag_hybrid-k3,,,,
+test,hybrid,5,97.6,0.0,qwen25-7b,rag_hybrid,,,,
+test,rerank,1,87.2,275.9,qwen25-7b,rag_rerank-k1,,,,
+test,rerank,3,97.3,275.9,qwen25-7b,rag_rerank-k3,,,,
+test,rerank,5,98.3,275.9,qwen25-7b,rag_rerank,,,,
