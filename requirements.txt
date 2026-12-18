@@ -1,4 +1,7 @@
+accelerate==1.15.0
+bitsandbytes==0.51.0
 numpy==2.5.5
 sentence-transformers==6.3.0
 snowballstemmer==3.2.1
 torch==2.15.0
+transformers==5.20.2
