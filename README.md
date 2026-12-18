@@ -125,8 +125,8 @@ Names must not contain `__`.
 | ✅ | Poster (Thu 10 Dec) |
 | ✅ | Human annotations for the LLM judge (150 rows) |
 | ✅ | Full validation run: Qwen, closed-book + hybrid RAG on 7,900 questions |
-| ⏳ | Extensions: reranker, LLM-as-a-judge |
-| ⬜ | Report and final code (Fri 18 Dec) |
+| ✅ | Extensions: reranker, LLM-as-a-judge |
+| ✅ | Report and final code (Fri 18 Dec) |
 
 ### Data statistics
 
