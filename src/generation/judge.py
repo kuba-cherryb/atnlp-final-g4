@@ -88,7 +88,7 @@ def main():
                     unparsed += 1
                 out.write(json.dumps({
                     "question_id": r["question_id"],
-                    "verdict": verdict
+                    "verdict": verdict,
                     "raw": raw.strip(),
                 }) + "\n")
                 
