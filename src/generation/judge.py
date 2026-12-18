@@ -1,25 +1,25 @@
 from src.utils import read_jsonl, load_run
-from src.generation.prompts import prompt_template, clean_answer
+from src.generation.prompts import judge_prompt,parse_verdict
 import json, os, argparse, time, torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
-JUDGED_MODELS = { "llama31-8b": "meta-llama/Llama-3.1-8B-Instruct", "qwen25-7b": "Qwen/Qwen2.5-7B-Instruct",}
+GENERATORS = { "llama31-8b": "meta-llama/Llama-3.1-8B-Instruct", "qwen25-7b": "Qwen/Qwen2.5-7B-Instruct",}
 JUDGE_MODEL = {"phi4": "microsoft/phi-4"}
 
 def main():
     #1: Read options typed on command line
     parser = argparse.ArgumentParser()
     parser.add_argument("--judge", required=True, choices=JUDGE_MODEL)
-    parser.add_argument("--model", required=True, choices=JUDGED_MODELS)
+    parser.add_argument("--model", required=True, choices=GENERATORS)
     parser.add_argument("--condition",required=True)
+    parser.add_argument("--k", type=int, default=None)
     parser.add_argument("--split", default="val500")
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--batch_size", type=int, default=8)
     
     args = parser.parse_args()
+
     condition = args.condition if args.k is None else f"{args.condition}-k{args.k}"
-    split = ""
-    judge = JUDGE_MODEL
     
     #2: load questions and passages and rankings if needed
     answers = read_jsonl(f"runs/generation/{model}__{condition}__{split}.jsonl")
@@ -35,8 +35,8 @@ def main():
     
     
     #3: Output file + resuming
-    os.makedirs("runs/generation", exist_ok=True)
-    output_path = f"runs/generation/{judge}__{model}__{condition}__{split}.jsonl"
+    os.makedirs("runs/judge", exist_ok=True)
+    output_path = f"runs/judge/{judge}__{model}__{condition}__{split}.jsonl"
 
     if os.path.exists(output_path):
         done = {r["question_id"] for r in read_jsonl(output_path)}
@@ -45,7 +45,7 @@ def main():
     
     
     #4: Load model
-    model_id = JUDGED_MODELS[args.model]
+    model_id = JUDGE_MODEL[args.judge]
     
     tokenizer = AutoTokenizer.from_pretrained(model_id)
     tokenizer.padding_side = "left"

@@ -25,3 +25,27 @@ def clean_answer(text:str) -> str:
     answer= answer.rstrip(" .")
     
     return answer
+
+def judge_prompt(question, gold_answers, answer):
+    """Same prompt for every model and condition"""
+    gold = "; ".join(gold_answers)
+    return (
+        "You are grading answers to trivia questions.\n"
+        "Decide if the model answer is correct, using the gold answers.\n\n"
+        f"Question: {question}\n"
+        f"Gold answers (any of these is correct): {gold}\n"
+        f"Model answer: {answer}\n\n"
+        "The model answer is CORRECT if it gives the same answer as one of the gold answers, "
+        "even if it is worded differently or has extra words around it. "
+        "It is INCORRECT if it gives a different answer, is too vague, or gives several conflicting answers.\n"
+        "Reply with exactly one word: CORRECT or INCORRECT."
+    )
+    
+def parse_verdict(raw):
+    """1 = correct, 0 = incorrect, None = could not be parsed."""
+    text = raw.strip().upper()
+    if text.startswith("INCORRECT"):   # check this first: "INCORRECT" contains "CORRECT"
+        return 0
+    if text.startswith("CORRECT"):
+        return 1
+    return None
