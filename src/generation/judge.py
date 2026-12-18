@@ -26,7 +26,7 @@ def main():
     questions = {q["question_id"]: q
                  for q in read_jsonl(f"data/processed/{args.split}_questions.jsonl")}
     
-    generated = read_jsonl(f"runs/generation/{args.model}__{condition}__{args.split}")
+    generated = read_jsonl(f"runs/generation/{args.model}__{condition}__{args.split}.jsonl")
     
     if args.limit:
         generated = generated[: args.limit]
