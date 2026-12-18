@@ -21,30 +21,29 @@ def main():
 
     condition = args.condition if args.k is None else f"{args.condition}-k{args.k}"
     
-    #2: load questions and passages and rankings if needed
-    answers = read_jsonl(f"runs/generation/{model}__{condition}__{split}.jsonl")
+    
+    #2: load questions and generator's answers
+    questions = {q["question_id"]: q
+                 for q in read_jsonl(f"data/processed/{args.split}_questions.jsonl")}
+    
+    generated = read_jsonl(f"runs/generation/{args.model}__{condition}__{args.split}")
+    
     if args.limit:
-        questions = questions[ : args.limit]
+        generated = generated[: args.limit]
         
-    
-    passages, ranked = {}, {}
-    if run_name:    
-        passages = {(p["question_id"], p["passage_id"]): p
-                    for p in read_jsonl(f"data/processed/{args.split}_passages.jsonl")}
-        ranked = load_run(f"runs/retrieval/{run_name}__{args.split}.jsonl")
-    
     
     #3: Output file + resuming
     os.makedirs("runs/judge", exist_ok=True)
-    output_path = f"runs/judge/{judge}__{model}__{condition}__{split}.jsonl"
-
+    output_path = f"runs/judge/{args.judge}__{args.model}__{condition}__{args.split}.jsonl"
+    done=set()
+    
     if os.path.exists(output_path):
         done = {r["question_id"] for r in read_jsonl(output_path)}
-    td = [q for q in questions if q["question_id"] not in done]
+    td = [r for r in generated if r["question_id"] not in done]
     print(f"{len(done)} already finished, {len(td)} still needs to be done -> {output_path}")
     
     
-    #4: Load model
+    #4: Load judge model
     model_id = JUDGE_MODEL[args.judge]
     
     tokenizer = AutoTokenizer.from_pretrained(model_id)
@@ -53,62 +52,50 @@ def main():
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
         
-    model = AutoModelForCausalLM.from_pretrained(
+    judge_model = AutoModelForCausalLM.from_pretrained(
         model_id,
         quantization_config=BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_compute_dtype=torch.float16,bnb_4bit_quant_type="nf4"),
         device_map="auto"
     )
-    model.eval()
+    judge_model.eval()
     
     
-    #5: Generate answers
+    #5: judge everything batch by batch
+    unparsed = 0
     with open(output_path, "a", encoding="utf-8") as out:
         for start in range(0, len(td), args.batch_size):
             batch = td[start: start + args.batch_size]
             
-            texts, kept = [], []
-            
-            for q in batch:
-                ctx = []
-                
-                if run_name:
-                    for pid in ranked.get(q["question_id"], [])[:k]:
-                        ctx.append(passages[(q["question_id"],pid)])
-                    if not ctx:
-                        continue
-                    
-                prompt = judge_prompt_template(q["question"], ctx)
+            texts = []
+            for r in batch:
+                q = questions[r["question_id"]]
+                gold_ans = list(dict.fromkeys([q["answer"]] + q["aliases"]))
+                prompt = judge_prompt(q["question"], gold_ans, r["answer"])
                 messages = [{"role": "user", "content": prompt}]
-                texts.append(tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True))
-                kept.append(q)
+                texts.append(tokenizer.apply_chat_template(messages, tokenize = False, add_generation_prompt = True))
                 
-            if not kept:
-                continue
-                
-            inputs = tokenizer(texts, return_tensors="pt", padding=True, add_special_tokens=False).to(model.device)
+            inputs = tokenizer(texts, return_tensors="pt", padding = True,add_special_tokens = False).to(judge_model.device)
             
-            t0= time.time()
             with torch.no_grad():
-                output = model.generate(**inputs, max_new_tokens=/, do_sample=False, pad_token_id=tokenizer.pad_token_id)
-            latency = (time.time() - t0) / len(kept)
+                output = judge_model.generate(**inputs, max_new_tokens=8, do_sample=False, pad_token_id=tokenizer.pad_token_id)
             
             new_tokens = output[:, inputs["input_ids"].shape[1]:]
-            answers = tokenizer.batch_decode(new_tokens, skip_special_tokens=True)
-            prompt_lens = inputs["attention_mask"].sum(dim=1).tolist()
+            raws = tokenizer.batch_decode(new_tokens, skip_special_tokens = True)
             
-            for q, ans, n_tok, in zip(kept, answers, prompt_lens):
+            for r, raw in zip(batch, raws):
+                verdict = parse_verdict(raw)
+                if verdict is None:
+                    unparsed += 1
                 out.write(json.dumps({
-                    "question_id": q["question_id"],
-                    "model": args.model,
-                    "condition": args.condition,
-                    "k": k,
-                    "answer": verdict_parser(ans),
-                    "prompt_tokens": n_tok,
-                    "latency_s": round(latency, 3)
+                    "question_id": r["question_id"],
+                    "verdict": verdict
+                    "raw": raw.strip(),
                 }) + "\n")
                 
             out.flush()
             print(f"{start + len(batch)}/{len(td)}")
+        
+        print("Unparseable verdicts in this run: ", unparsed)                 
 
 if __name__ == "__main__":
     main()
